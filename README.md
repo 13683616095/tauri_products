@@ -10,11 +10,19 @@
 | AI漫剧创作 | `profiles/aimanju.json` | https://aimanjuzhizuo.com?ly=360 |
 | AIMIX智剪 | `profiles/aimix.json` | https://web.aimix.pro/?source=360 |
 
-AIMIX智剪使用 `img/aimix.png` 图标，稳定标识符为 `pro.aimix.desktop`，版本为 `0.1.0`，默认架构为 `x64`，沿用项目默认窗口配置。本地打包命令：
+AIMIX智剪使用 `img/aimix.png` 图标，稳定标识符为 `pro.aimix.desktop`，版本为 `0.1.1`，默认架构为 `x64`，沿用项目默认窗口配置。本地打包命令：
 
 ```powershell
 npm run product -- build-local --profile profiles/aimix.json --arch x64
 ```
+
+## 网页新窗口与外部链接
+
+当前公共微端实现会将网站通过 `window.open()` 或 `target="_blank"` 直接请求打开的 HTTP/HTTPS 地址交给**系统默认浏览器**，微端保留原页面。页面内部跳转仍在微端内进行；不会显示微端标签栏或另建微端窗口。
+
+AIMIX 从 `0.1.1` 开始包含此能力，例如“帮助 → 产品说明”会打开浏览器中的飞书文档。其他产品需重新打包才会获得该能力。浏览器登录态与微端独立；依赖父窗口通信、先打开 `about:blank` 再写入内容、向新窗口提交 POST 表单的流程不能等价外置。非 HTTP/HTTPS 协议不会交给系统程序。支付流程需要单独验收。
+
+三种模式的具体改造步骤、涉及文件和兼容边界见 [网站新窗口的处理方案](docs/new-window-strategies.md)。
 
 ## 打包新产品（推荐：GitHub Actions）
 

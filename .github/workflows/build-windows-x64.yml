@@ -52,6 +52,15 @@ jobs:
             rustup target add x86_64-pc-windows-msvc
           }
 
+      - name: Prepare selected profile and run Rust tests
+        shell: pwsh
+        run: |
+          npm run prepare-package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rustTarget = if ($env:PACKAGE_ARCH -eq 'x86') { 'i686-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $rustTarget
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build Windows x64 installer
         run: npm run build
 
@@ -91,6 +100,14 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 90
+
+      - name: Upload executable for smoke testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: url-exe-windows-${{ inputs.architecture || 'x64' }}-app
+          path: src-tauri/target/*-pc-windows-msvc/release/aimanju_zhizuo_desktop.exe
+          if-no-files-found: error
+          retention-days: 7
 
   release:
     name: Publish tagged release
