@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | LibTV | `profiles/libtv.json` | https://www.liblib.tv/?sourceid=060360&utm_source=360sm |
 | AI漫剧创作 | `profiles/aimanju.json` | https://aimanjuzhizuo.com?ly=360 |
-| AIMIX智剪 | `profiles/aimix.json` | https://web.aimix.pro/ |
+| AIMIX智剪 | `profiles/aimix.json` | https://web.aimix.pro/?source=360 |
 
 AIMIX智剪使用 `img/aimix.png` 图标，稳定标识符为 `pro.aimix.desktop`，版本为 `0.1.0`，默认架构为 `x64`，沿用项目默认窗口配置。本地打包命令：
 
