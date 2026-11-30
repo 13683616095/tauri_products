@@ -70,16 +70,17 @@ jobs:
           cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $rustTarget
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build Windows x64 installer
-        run: npm run build
-
       - name: Verify native popup compatibility
         shell: pwsh
         run: |
-          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked -- window
+          $rustTarget = if ($env:PACKAGE_ARCH -eq 'x86') { 'i686-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked --target $rustTarget -- window
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked -- tab
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked --target $rustTarget -- tab
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows x64 installer
+        run: npm run build
 
       - name: Diagnose packaging inputs on failure
         if: failure()
