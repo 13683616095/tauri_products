@@ -36,7 +36,7 @@ npm run product -- build-local --profile profiles/aimix.json --arch x64
 
 独立窗口使用 Tauri 原生新窗口接入；Windows Tab 使用 WebView2 原生事件接入同窗口子 WebView，保留原始弹窗事务，而不是重新加载捕获的 URL。Tab 有本地可信标签栏，支持切换和关闭子页，主页面常驻；当前原生 Tab 适配仅针对 Windows 目标。两种内置模式允许受控 `about:blank` 以承接空白窗口后写入的流程，其他非 HTTP/HTTPS 协议保持拒绝。
 
-AIMIX 从 `0.1.1` 开始包含此能力，例如“帮助 → 产品说明”会打开浏览器中的飞书文档。其他产品需重新打包才会获得该能力。浏览器登录态与微端独立；依赖父窗口通信、先打开 `about:blank` 再写入内容、向新窗口提交 POST 表单的流程不能等价外置。非 HTTP/HTTPS 协议不会交给系统程序。支付流程需要单独验收。
+AIMIX 从 `0.1.1` 开始包含默认浏览器外跳能力。当前 `source=360` 渠道的“帮助 → 产品说明”使用网站自己的页内预览，不触发客户端新窗口策略；比较三种模式可在创作工作区左上角 AIMIX 链接上右键，选择“在新窗口中打开链接”。其他产品需重新打包才会获得新代码能力。浏览器登录态与微端独立；依赖父窗口通信、先打开 `about:blank` 再写入内容、向新窗口提交 POST 表单的流程不能等价外置。非 HTTP/HTTPS 协议不会交给系统程序。支付流程需要单独验收。
 
 三份 `0.2.0` 验证版使用独立 identifier，可并排安装，不覆盖正式 AIMIX。它们之间的登录数据独立。详细比较和验证步骤见 [三模式验证说明](docs/navigation-mode-verification.md)；前期方案分析见 [网站新窗口的处理方案](docs/new-window-strategies.md)。真实支付、第三方登录、文件下载和长期后台任务仍需按网站业务验收。
 
@@ -73,7 +73,32 @@ AIMIX 从 `0.1.1` 开始包含此能力，例如“帮助 → 产品说明”会
 | `version` | 语义化版本，例如 `0.1.0`。 |
 | `target` | `x64`（默认）或 `x86`。 |
 
-### 2a. 窗口默认值与覆盖
+### 2a. 选择新页面打开方式（可跳过）
+
+新增微端时，AI 助手会与产品信息一起提醒选择以下一种方式；用户已经指定时不重复询问。**不勾选、未指定或跳过时，默认使用系统浏览器，不阻塞打包。**
+
+| 选择 | `newWindow.mode` | Profile 配置 |
+| --- | --- | --- |
+| 系统默认浏览器（默认） | `external-browser` | 可省略 `newWindow` |
+| 微端独立新窗口 | `window` | 添加 `newWindow` 并设置该模式 |
+| 微端内 Tab | `tab` | 添加 `newWindow` 并设置该模式 |
+
+例如为新产品启用独立窗口，在现有 profile 顶层增加以下字段，保留名称、URL、图标及 identifier 等其他字段：
+
+```json
+"newWindow": {
+  "mode": "window",
+  "maxOpenPages": 8
+}
+```
+
+内置页面上限通常保持 8，可设置为整数 1–32，不含主页面。CLI `product add` 可追加 `--new-window-mode window --max-open-pages 8`；不传这两个参数时使用默认配置。重新打包已有产品沿用其已保存的配置，不因未重新选择而重置。
+
+这是创建产品时的可选配置，保存在 profile 中，**Actions 页面没有额外的模式复选框，软件内也没有运行时切换开关**。选择包含相应实现的分支/ref 和产品 profile 后再打包；修改模式需重新打包，旧包不受影响。AI 执行约定见 [AGENTS.md](AGENTS.md)。
+
+独立窗口和 Tab 内符合作用范围的 Cookie 可共享；系统浏览器及不同产品 identifier 的数据独立。Cookie 有效期、跨站规则和实际登录/支付链路仍以业务验证为准。
+
+### 2b. 窗口默认值与覆盖
 
 所有 profile 默认使用 [package-defaults.json](config/package-defaults.json) 中的窗口配置：
 
