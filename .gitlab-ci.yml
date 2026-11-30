@@ -72,10 +72,10 @@ build:
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $msvcTarget'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
-    # Tauri 把 NSIS 解压到 System32\config\systemprofile；根目录 makensis.exe 是 32 位启动器，启动 Bin\makensis.exe 时被 WOW64 重定向而报 0x2。首次失败后用真实编译器替换启动器并重试。
-    - '$nsis = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "tauri\NSIS"; function Fix-Nsis { if (Test-Path "$nsis\Bin\makensis.exe") { Copy-Item -Force "$nsis\Bin\makensis.exe", "$nsis\Bin\zlib1.dll" $nsis } }; Fix-Nsis; npm run build; if ($LASTEXITCODE -ne 0) { Fix-Nsis; npm run build }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
-    - '$bundle = Join-Path $build "src-tauri/target/$msvcTarget/release/bundle/nsis"'
-    - '$exe = Get-ChildItem $bundle -Filter *.exe | Select-Object -First 1'
+    # Runner 以 SYSTEM 运行，Tauri 内置 NSIS 位于 System32 下会被 WOW64 重定向；失败时改用系统目录外的 NSIS 重新编译 Tauri 生成的 installer.nsi。
+    - 'npm run build; if ($LASTEXITCODE -ne 0) { pwsh -NoProfile -File scripts/ci/makensis-fallback.ps1 }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
+    - '$bundle = Join-Path $build "src-tauri/target/$msvcTarget/release"'
+    - '$exe = Get-ChildItem $bundle -Recurse -Filter "*-setup.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1'
     - 'if ($null -eq $exe) { throw "NSIS installer was not generated." }'
     - 'New-Item -ItemType Directory -Force -Path "$env:CI_PROJECT_DIR/artifacts" | Out-Null'
     - 'Copy-Item $exe.FullName "$env:CI_PROJECT_DIR/artifacts/"'
