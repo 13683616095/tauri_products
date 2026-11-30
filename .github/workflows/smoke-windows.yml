@@ -1,0 +1,64 @@
+name: Windows test and WebView2 smoke
+run-name: Smoke ${{ inputs.profile || 'profiles/libtv.json' }} (${{ inputs.architecture || 'x64' }}) @ ${{ github.sha }}
+
+# 独立的测试与冒烟流程，不产出安装包，不影响 build-windows-x64.yml。
+# 安装包由 WisGit jianghe/tauri-build-product 出包；WisGit Runner 处于 Session 0，无法运行 WebView2。
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Profile 文件路径（相对仓库根目录）"
+        required: true
+        default: "profiles/libtv.json"
+        type: string
+      architecture:
+        description: "目标 Windows 架构"
+        required: true
+        default: "x64"
+        type: choice
+        options:
+          - x64
+          - x86
+
+jobs:
+  smoke:
+    name: Test and WebView2 smoke
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    env:
+      PACKAGE_PROFILE: ${{ inputs.profile }}
+      PACKAGE_ARCH: ${{ inputs.architecture }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Validate profiles and navigation settings
+        run: |
+          node --test
+          npm run product -- validate
+
+      - name: Prepare profile and run Rust tests
+        shell: pwsh
+        run: |
+          $rustTarget = if ($env:PACKAGE_ARCH -eq 'x86') { 'i686-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          rustup target add $rustTarget
+          npm run prepare-package
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $rustTarget
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: WebView2 navigation smoke (window and tab)
+        shell: pwsh
+        run: |
+          $rustTarget = if ($env:PACKAGE_ARCH -eq 'x86') { 'i686-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked --target $rustTarget -- window
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked --target $rustTarget -- tab
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
