@@ -120,6 +120,18 @@ function addWorkflowOption(file) {
   writeFileSync(workflowPath, content, "utf8");
 }
 
+function addGitlabOption(file) {
+  const pipelinePath = resolve(root, ".gitlab-ci.yml");
+  if (!existsSync(pipelinePath)) return;
+  let content = readFileSync(pipelinePath, "utf8");
+  const entry = `      - "${file}"`;
+  if (content.split(/\r?\n/).some((line) => line.trim() === `- "${file}"`)) return;
+  const marker = '      - "profiles/aimanju.json"';
+  if (!content.includes(marker)) fail("无法定位 .gitlab-ci.yml 的 PACKAGE_PROFILE.options，请手动添加 profile");
+  content = content.replace(marker, `${marker}\n${entry}`);
+  writeFileSync(pipelinePath, content, "utf8");
+}
+
 async function add(options) {
   const title = required(options.title, "--title");
   const url = required(options.url, "--url");
@@ -151,9 +163,10 @@ async function add(options) {
     ...(newWindow ? { newWindow } : {})
   }, null, 2)}\n`, "utf8");
   addWorkflowOption(profile);
+  addGitlabOption(profile);
   validateProfile(profile);
   if (options.push) {
-    execFileSync("git", ["add", profile, `img/${basename(iconSource)}`, ".github/workflows/build-windows-x64.yml"], { cwd: root, stdio: "inherit" });
+    execFileSync("git", ["add", profile, `img/${basename(iconSource)}`, ".github/workflows/build-windows-x64.yml", ".gitlab-ci.yml"], { cwd: root, stdio: "inherit" });
     execFileSync("git", ["commit", "-m", `feat: add ${title} packaging profile`], { cwd: root, stdio: "inherit" });
     execFileSync("git", ["push", "origin", "main"], { cwd: root, stdio: "inherit" });
   }
@@ -166,6 +179,7 @@ async function build(options) {
   if (!["x64", "x86"].includes(architecture)) fail("--arch 只能是 x64 或 x86");
   validateProfile(profile);
   if (options.mode === "local") return buildLocal({ ...options, profile, architecture });
+  if (options.mode === "gitlab") return buildGitlab({ ...options, profile, architecture });
   return buildGithub({ ...options, profile, architecture });
 }
 
@@ -215,6 +229,80 @@ async function buildGithub({ profile, architecture, ...options }) {
     headers: { "Content-Type": "application/json" }
   });
   console.log(JSON.stringify({ started: true, mode: "github", profile, architecture, ref: options.ref || "main", status: response.status }, null, 2));
+}
+
+function gitlabConfig(options) {
+  const host = options["gitlab-host"] || process.env.GITLAB_HOST || "wisgit.qihoo.net";
+  const token = options["gitlab-token"] || process.env.GITLAB_TOKEN;
+  const project = options["gitlab-project"] || process.env.GITLAB_PROJECT;
+  if (!token) fail("请设置 GITLAB_TOKEN");
+  if (!project || typeof project !== "string") fail("请设置 GITLAB_PROJECT（项目路径或数字 ID）");
+  return { host, token, project: encodeURIComponent(project) };
+}
+
+async function gitlab(path, options, init = {}) {
+  const { host, token, project } = gitlabConfig(options);
+  const response = await fetch(`https://${host}/api/v4/projects/${project}${path}`, {
+    ...init,
+    headers: { "PRIVATE-TOKEN": token, ...(init.headers ?? {}) }
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    fail(`GitLab API ${response.status}: ${body.slice(0, 500)}`);
+  }
+  return response;
+}
+
+async function buildGitlab({ profile, architecture, ...options }) {
+  const form = new URLSearchParams();
+  form.set("ref", options.ref || "main");
+  form.set("variables[0][key]", "PACKAGE_PROFILE");
+  form.set("variables[0][value]", profile);
+  form.set("variables[1][key]", "PACKAGE_ARCH");
+  form.set("variables[1][value]", architecture);
+  const response = await gitlab("/pipeline", options, {
+    method: "POST",
+    body: form,
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }
+  });
+  const data = await response.json();
+  console.log(JSON.stringify({
+    started: true, mode: "gitlab", profile, architecture,
+    ref: options.ref || "main", pipeline: data.id, url: data.web_url
+  }, null, 2));
+}
+
+async function gitlabPipelines(options) {
+  const response = await gitlab(`/pipelines?per_page=${options.limit || 10}`, options);
+  const data = await response.json();
+  console.log(JSON.stringify(data.map((item) => ({
+    id: item.id, status: item.status, ref: item.ref, commit: item.sha,
+    source: item.source, url: item.web_url, createdAt: item.created_at
+  })), null, 2));
+}
+
+async function gitlabStatus(options) {
+  const id = required(options.run || options.pipeline, "--run");
+  const response = await gitlab(`/pipelines/${id}`, options);
+  const data = await response.json();
+  console.log(JSON.stringify({ id: data.id, status: data.status, ref: data.ref, commit: data.sha, url: data.web_url }, null, 2));
+}
+
+async function gitlabDownload(options) {
+  const id = required(options.run || options.pipeline, "--run");
+  const jobsResponse = await gitlab(`/pipelines/${id}/jobs`, options);
+  const jobs = await jobsResponse.json();
+  const withArtifacts = jobs.filter((job) => job.artifacts?.some((item) => item.file_type === "archive"));
+  if (withArtifacts.length === 0) fail("该流水线没有可下载的产物");
+  const job = options.name
+    ? withArtifacts.find((item) => (item.artifacts_file?.filename ?? "").includes(options.name))
+    : withArtifacts[0];
+  if (!job) fail("没有匹配的产物");
+  const output = resolve(root, options.out || `artifacts-${job.id}.zip`);
+  mkdirSync(dirname(output), { recursive: true });
+  const fileResponse = await gitlab(`/jobs/${job.id}/artifacts`, options);
+  await pipeline(Readable.fromWeb(fileResponse.body), createWriteStream(output));
+  console.log(JSON.stringify({ pipeline: id, job: job.id, status: job.status, path: output }, null, 2));
 }
 
 function findTool(tool) {
@@ -305,14 +393,21 @@ function help() {
   node scripts/product-packager.mjs validate [--profile profiles/libtv.json]
   node scripts/product-packager.mjs add --title NAME --url HTTPS_URL --icon IMAGE --identifier REVERSE_DOMAIN [--new-window-mode external-browser|window|tab] [--max-open-pages 1..32] [--push]
   node scripts/product-packager.mjs doctor
-  node scripts/product-packager.mjs build --profile profiles/libtv.json [--arch x64] [--mode local|github] [--ref main]
+  node scripts/product-packager.mjs build --profile profiles/libtv.json [--arch x64] [--mode local|github|gitlab] [--ref main]
   node scripts/product-packager.mjs build-local --profile profiles/libtv.json [--arch x64]
   node scripts/product-packager.mjs build-github --profile profiles/libtv.json [--arch x64] [--ref main]
+  node scripts/product-packager.mjs build-gitlab --profile profiles/libtv.json [--arch x64] [--ref main]
+  node scripts/product-packager.mjs pipelines [--limit 10]
+  node scripts/product-packager.mjs pipeline-status --run PIPELINE_ID
+  node scripts/product-packager.mjs download-gitlab --run PIPELINE_ID [--out FILE]
   node scripts/product-packager.mjs runs [--limit 10]
   node scripts/product-packager.mjs status --run RUN_ID
   node scripts/product-packager.mjs download --run RUN_ID [--name ARTIFACT] [--out FILE]
 
-环境变量：GITHUB_TOKEN、GITHUB_REPOSITORY=owner/name`);
+环境变量：
+  GitHub：GITHUB_TOKEN、GITHUB_REPOSITORY=owner/name
+  GitLab：GITLAB_TOKEN、GITLAB_PROJECT=group/project 或数字 ID、GITLAB_HOST（默认 wisgit.qihoo.net）
+  构建通道可用 --mode local|github|gitlab 选择；GitHub 仍负责测试与 WebView2 冒烟。`);
 }
 
 const command = process.argv[2];
@@ -325,6 +420,10 @@ try {
   else if (command === "build" || command === "build-local" || command === "build-github") {
     await build({ ...options, mode: command === "build" ? (options.mode || "local") : command.slice(6) });
   }
+  else if (command === "build-gitlab") await build({ ...options, mode: "gitlab" });
+  else if (command === "pipelines") await gitlabPipelines(options);
+  else if (command === "pipeline-status") await gitlabStatus(options);
+  else if (command === "download-gitlab") await gitlabDownload(options);
   else if (command === "runs") await runs(options);
   else if (command === "status") await status(options);
   else if (command === "download") await download(options);
