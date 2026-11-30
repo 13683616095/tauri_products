@@ -16,6 +16,7 @@
     "agent-api": "node scripts/agent-api.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.0.0"
+    "@tauri-apps/cli": "^2.0.0",
+    "jsdom": "^26.1.0"
   }
 }

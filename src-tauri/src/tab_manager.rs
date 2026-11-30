@@ -25,7 +25,7 @@ const HOST: &str = "main";
 const SHELL: &str = "shell";
 const HOME: &str = "tab-home";
 #[cfg(windows)]
-const STRIP_HEIGHT: f64 = 66.0;
+const STRIP_HEIGHT: f64 = 24.0;
 
 pub struct TabState(pub Mutex<Registry>);
 
@@ -91,19 +91,34 @@ pub async fn tabs_snapshot(webview: Webview) -> Result<Snapshot, String> {
 }
 
 #[tauri::command]
-pub async fn tabs_select(webview: Webview, id: String) -> Result<(), String> {
+pub async fn tabs_select(
+    webview: Webview,
+    id: String,
+    focus_content: Option<bool>,
+) -> Result<(), String> {
     authorize_shell(&webview)?;
     on_ui(webview.app_handle(), move |app| {
         with_registry(app, |registry| registry.select(&id))?;
-        layout(app)
+        layout(app)?;
+        if focus_content.unwrap_or(true) {
+            focus_active(app)?;
+        }
+        Ok(())
     })
     .await
 }
 
 #[tauri::command]
-pub async fn tabs_close(webview: Webview, id: String) -> Result<(), String> {
+pub async fn tabs_close(
+    webview: Webview,
+    id: String,
+    focus_content: Option<bool>,
+) -> Result<(), String> {
     authorize_shell(&webview)?;
-    on_ui(webview.app_handle(), move |app| close_tab(app, &id)).await
+    on_ui(webview.app_handle(), move |app| {
+        close_tab(app, &id, focus_content.unwrap_or(true))
+    })
+    .await
 }
 
 // Keep the state change and all visibility operations in one UI task. Async
@@ -275,6 +290,14 @@ pub fn layout(_app: &AppHandle) -> Result<(), String> {
     Err("标签页模式仅支持 Windows WebView2".into())
 }
 
+fn focus_active(app: &AppHandle) -> Result<(), String> {
+    let id = with_registry(app, |registry| Ok(registry.active_id.clone()))?;
+    app.get_webview(&id)
+        .ok_or_else(|| "活动页面已经关闭".to_string())?
+        .set_focus()
+        .map_err(|error| error.to_string())
+}
+
 #[cfg(windows)]
 fn rollback(app: &AppHandle, id: &str, previous: &str) {
     let _ = with_registry(app, |registry| {
@@ -337,11 +360,16 @@ pub fn create_native_tab(
         let _ = layout(app);
         return Err(error);
     }
+    // Focus is not a condition for attaching the pending native popup.
+    // Failure must not discard an otherwise valid popup transaction.
+    if let Err(error) = focus_active(app) {
+        report_error(app, error);
+    }
     Ok(view)
 }
 
 #[cfg(windows)]
-fn close_tab(app: &AppHandle, id: &str) -> Result<(), String> {
+fn close_tab(app: &AppHandle, id: &str, focus_content: bool) -> Result<(), String> {
     with_registry(app, |registry| registry.remove(id))?;
     let close_result = if let Some(view) = app.get_webview(id) {
         crate::native_popup::uninstall(&view);
@@ -350,11 +378,15 @@ fn close_tab(app: &AppHandle, id: &str) -> Result<(), String> {
         Ok(())
     };
     let layout_result = layout(app);
-    close_result.and(layout_result)
+    close_result.and(layout_result)?;
+    if focus_content {
+        focus_active(app)?;
+    }
+    Ok(())
 }
 
 #[cfg(not(windows))]
-fn close_tab(_app: &AppHandle, _id: &str) -> Result<(), String> {
+fn close_tab(_app: &AppHandle, _id: &str, _focus_content: bool) -> Result<(), String> {
     Err("标签页模式仅支持 Windows WebView2".into())
 }
 
@@ -366,7 +398,9 @@ pub fn native_close(app: &AppHandle, label: &str) {
             .map(|host| host.close().map_err(|error| error.to_string()))
             .unwrap_or(Ok(()))
     } else {
-        close_tab(app, label)
+        let was_active =
+            with_registry(app, |registry| Ok(registry.active_id == label)).unwrap_or(false);
+        close_tab(app, label, was_active)
     };
     if let Err(error) = result {
         report_error(app, error);

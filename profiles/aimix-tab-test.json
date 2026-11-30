@@ -4,7 +4,7 @@
   "url": "https://web.aimix.pro/?source=360",
   "icon": "../img/aimix.png",
   "identifier": "pro.aimix.verify.tab",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "target": "x64",
   "newWindow": { "mode": "tab", "maxOpenPages": 8 }
 }
