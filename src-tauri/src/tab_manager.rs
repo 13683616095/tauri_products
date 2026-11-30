@@ -73,10 +73,15 @@ pub fn report_error(app: &AppHandle, message: String) {
     // Low-level errors may contain a signed URL. Keep details in the trusted
     // local strip and use a fixed diagnostic so logs never expose that URL.
     eprintln!("标签页操作失败（详情见本地标签栏）");
-    let _ = with_registry(app, |registry| {
-        registry.error = Some(message);
-        Ok(())
-    });
+    if app.try_state::<TabState>().is_some() {
+        let _ = with_registry(app, |registry| {
+            registry.error = Some(message);
+            Ok(())
+        });
+    } else {
+        #[cfg(windows)]
+        crate::notice::show(message);
+    }
 }
 
 #[tauri::command]
@@ -88,15 +93,35 @@ pub async fn tabs_snapshot(webview: Webview) -> Result<Snapshot, String> {
 #[tauri::command]
 pub async fn tabs_select(webview: Webview, id: String) -> Result<(), String> {
     authorize_shell(&webview)?;
-    let app = webview.app_handle();
-    with_registry(app, |registry| registry.select(&id))?;
-    layout(app)
+    on_ui(webview.app_handle(), move |app| {
+        with_registry(app, |registry| registry.select(&id))?;
+        layout(app)
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn tabs_close(webview: Webview, id: String) -> Result<(), String> {
     authorize_shell(&webview)?;
-    close_tab(webview.app_handle(), &id)
+    on_ui(webview.app_handle(), move |app| close_tab(app, &id)).await
+}
+
+// Keep the state change and all visibility operations in one UI task. Async
+// commands may otherwise interleave layouts for different active tabs.
+async fn on_ui(
+    app: &AppHandle,
+    operation: impl FnOnce(&AppHandle) -> Result<(), String> + Send + 'static,
+) -> Result<(), String> {
+    let handle = app.clone();
+    let (sender, mut receiver) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let _ = sender.try_send(operation(&handle));
+    })
+    .map_err(|error| error.to_string())?;
+    receiver
+        .recv()
+        .await
+        .ok_or_else(|| "标签操作已取消".to_string())?
 }
 
 #[cfg(windows)]

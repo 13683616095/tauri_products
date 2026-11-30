@@ -4,6 +4,8 @@ mod external_navigation;
 #[cfg(windows)]
 mod native_popup;
 mod navigation_config;
+#[cfg(windows)]
+mod notice;
 mod tab_manager;
 mod tab_registry;
 mod window_manager;

@@ -9,6 +9,9 @@
 | LibTV | `profiles/libtv.json` | https://www.liblib.tv/?sourceid=060360&utm_source=360sm |
 | AI漫剧创作 | `profiles/aimanju.json` | https://aimanjuzhizuo.com?ly=360 |
 | AIMIX智剪 | `profiles/aimix.json` | https://web.aimix.pro/?source=360 |
+| AIMIX智剪-浏览器验证版 | `profiles/aimix-browser-test.json` | https://web.aimix.pro/?source=360 |
+| AIMIX智剪-新窗口验证版 | `profiles/aimix-window-test.json` | https://web.aimix.pro/?source=360 |
+| AIMIX智剪-Tab验证版 | `profiles/aimix-tab-test.json` | https://web.aimix.pro/?source=360 |
 
 AIMIX智剪使用 `img/aimix.png` 图标，稳定标识符为 `pro.aimix.desktop`，版本为 `0.1.1`，默认架构为 `x64`，沿用项目默认窗口配置。本地打包命令：
 
@@ -18,11 +21,24 @@ npm run product -- build-local --profile profiles/aimix.json --arch x64
 
 ## 网页新窗口与外部链接
 
-当前公共微端实现会将网站通过 `window.open()` 或 `target="_blank"` 直接请求打开的 HTTP/HTTPS 地址交给**系统默认浏览器**，微端保留原页面。页面内部跳转仍在微端内进行；不会显示微端标签栏或另建微端窗口。
+当前公共微端支持按产品选择新窗口形式，缺省仍将网站通过 `window.open()` 或 `target="_blank"` 直接请求打开的 HTTP/HTTPS 地址交给**系统默认浏览器**。页面内部跳转仍在当前页面内进行。
+
+在产品 profile 中可添加：
+
+```json
+"newWindow": {
+  "mode": "external-browser",
+  "maxOpenPages": 8
+}
+```
+
+`mode` 支持 `external-browser`（系统浏览器）、`window`（微端独立窗口）和 `tab`（同窗口标签）。不填该字段沿用系统浏览器；`maxOpenPages` 默认 8，范围 1–32，约束内置模式主页面之外的新页面数量。该配置在打包时生效，修改后需要重新打包。CLI 新建产品可使用 `--new-window-mode window --max-open-pages 8`。
+
+独立窗口使用 Tauri 原生新窗口接入；Windows Tab 使用 WebView2 原生事件接入同窗口子 WebView，保留原始弹窗事务，而不是重新加载捕获的 URL。Tab 有本地可信标签栏，支持切换和关闭子页，主页面常驻；当前原生 Tab 适配仅针对 Windows 目标。两种内置模式允许受控 `about:blank` 以承接空白窗口后写入的流程，其他非 HTTP/HTTPS 协议保持拒绝。
 
 AIMIX 从 `0.1.1` 开始包含此能力，例如“帮助 → 产品说明”会打开浏览器中的飞书文档。其他产品需重新打包才会获得该能力。浏览器登录态与微端独立；依赖父窗口通信、先打开 `about:blank` 再写入内容、向新窗口提交 POST 表单的流程不能等价外置。非 HTTP/HTTPS 协议不会交给系统程序。支付流程需要单独验收。
 
-三种模式的具体改造步骤、涉及文件和兼容边界见 [网站新窗口的处理方案](docs/new-window-strategies.md)。
+三份 `0.2.0` 验证版使用独立 identifier，可并排安装，不覆盖正式 AIMIX。它们之间的登录数据独立。详细比较和验证步骤见 [三模式验证说明](docs/navigation-mode-verification.md)；前期方案分析见 [网站新窗口的处理方案](docs/new-window-strategies.md)。真实支付、第三方登录、文件下载和长期后台任务仍需按网站业务验收。
 
 ## 打包新产品（推荐：GitHub Actions）
 

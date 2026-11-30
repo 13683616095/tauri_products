@@ -6,6 +6,9 @@ mod external_navigation;
 mod native_popup;
 #[path = "../src/navigation_config.rs"]
 mod navigation_config;
+#[cfg(windows)]
+#[path = "../src/notice.rs"]
+mod notice;
 #[path = "../src/tab_manager.rs"]
 mod tab_manager;
 #[path = "../src/tab_registry.rs"]

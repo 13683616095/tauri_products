@@ -1,4 +1,5 @@
 name: Build Windows x64 installer
+run-name: Build ${{ inputs.profile }} (${{ inputs.architecture }})
 
 on:
   workflow_dispatch:
@@ -108,6 +109,8 @@ jobs:
           $copiedInstaller = Get-ChildItem 'artifacts' -Filter '*.exe' | Select-Object -First 1
           $hash = Get-FileHash $copiedInstaller.FullName -Algorithm SHA256
           "$($hash.Hash.ToLowerInvariant()) *$($copiedInstaller.Name)" | Set-Content 'artifacts/SHA256SUMS.txt' -Encoding utf8NoBOM
+          $policy = Get-Content -Raw 'src-tauri/.generated/runtime-policy.json' | ConvertFrom-Json
+          @{ profile = $env:PACKAGE_PROFILE; architecture = $env:PACKAGE_ARCH; commit = $env:GITHUB_SHA; newWindow = $policy.newWindow } | ConvertTo-Json -Depth 5 | Set-Content 'artifacts/BUILDINFO.json' -Encoding utf8NoBOM
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

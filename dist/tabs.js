@@ -2,10 +2,14 @@ const tabsElement = document.getElementById('tabs');
 const statusElement = document.getElementById('status');
 let lastSignature = '';
 let busy = false;
+let actionBusy = false;
 const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
 async function action(command, id) {
+  if (actionBusy) return;
+  actionBusy = true;
   try { await invoke(command, {id}); lastSignature = ''; await refresh(); }
   catch (error) { statusElement.textContent = String(error); statusElement.className = 'error'; }
+  finally { actionBusy = false; }
 }
 async function refresh() {
   if (busy) return;

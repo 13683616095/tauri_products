@@ -30,7 +30,7 @@ window.addEventListener('message', event => {
 setTimeout(() => {
   blank = window.open('about:blank', 'blank-probe');
   if (!blank) return fail('blank popup blocked');
-  blank.document.write('<!doctype html><title>Blank write probe</title><script>window.opener.postMessage("blank-ok", location.origin);window.close();<\/script>');
+  blank.document.write('<!doctype html><title>Blank write probe</title><script>window.opener.postMessage("blank-ok", "*");window.close();<\/script>');
   blank.document.close();
 }, 300);
 </script>
