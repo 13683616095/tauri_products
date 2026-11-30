@@ -17,6 +17,7 @@ mod tab_registry;
 mod window_manager;
 
 use navigation_config::{Mode, Policy};
+use tauri::Manager;
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -85,7 +86,19 @@ fn serve(mut stream: TcpStream, app: &tauri::AppHandle, status: &AtomicI32) {
     let _ = stream.write_all(response.as_bytes());
     if let Some(code) = result {
         status.store(code, Ordering::Release);
-        app.exit(code);
+        if code == 0 && app.state::<Policy>().mode == Mode::Window {
+            // Reuse the production root close path: the app must exit naturally
+            // after window.close(), otherwise the watchdog fails this probe.
+            let handle = app.clone();
+            app.run_on_main_thread(move || {
+                if let Some(root) = handle.get_webview("main") {
+                    let _ = root.eval("window.close()");
+                }
+            })
+            .unwrap();
+        } else {
+            app.exit(code);
+        }
     }
 }
 

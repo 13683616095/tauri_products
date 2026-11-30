@@ -65,7 +65,7 @@ fn next_request() -> u64 {
 /// Windows proxy uses PostMessage + an unbounded channel; it does not wait for
 /// the UI task. This ensures the COM event returns before the task is run and
 /// lets enqueue failures release the deferral on the original UI apartment.
-fn enqueue(app: &AppHandle, task: impl FnOnce() + Send + 'static) -> Result<(), String> {
+pub(crate) fn enqueue(app: &AppHandle, task: impl FnOnce() + Send + 'static) -> Result<(), String> {
     let app = app.clone();
     std::thread::Builder::new()
         .name("native-popup-dispatch".into())

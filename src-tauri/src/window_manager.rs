@@ -31,6 +31,8 @@ pub fn start(
         host.inner_size()?,
     )?;
     view.set_auto_resize(true)?;
+    #[cfg(windows)]
+    install_root_close(&view)?;
     let shutdown = app.handle().clone();
     host.on_window_event(move |event| {
         if matches!(event, WindowEvent::CloseRequested { .. }) {
@@ -46,6 +48,48 @@ pub fn start(
         host.maximize()?;
     }
     Ok(())
+}
+
+/// A child WebView's default native close destroys only its content HWND.
+/// Close the registered host after the COM callback returns as well.
+#[cfg(windows)]
+fn install_root_close(view: &tauri::Webview) -> Result<(), String> {
+    let app = view.app_handle().clone();
+    let host_label = view.window().label().to_string();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    view.with_webview(move |native| {
+        let result = (|| -> windows::core::Result<()> {
+            let core = unsafe { native.controller().CoreWebView2()? };
+            let mut token = 0;
+            unsafe {
+                core.add_WindowCloseRequested(
+                    &webview2_com::WindowCloseRequestedEventHandler::create(Box::new(
+                        move |_, _| {
+                            let task_app = app.clone();
+                            let label = host_label.clone();
+                            if let Err(error) = crate::native_popup::enqueue(&app, move || {
+                                if let Some(host) = task_app.get_window(&label) {
+                                    let _ = host.close();
+                                }
+                            }) {
+                                crate::tab_manager::report_error(&app, error);
+                            }
+                            Ok(())
+                        },
+                    )),
+                    &mut token,
+                )?;
+            }
+            // The core owns this callback until destruction; it captures no COM
+            // object or WebView, so it cannot keep its own view alive.
+            Ok(())
+        })();
+        let _ = sender.send(result.map_err(|error| error.to_string()));
+    })
+    .map_err(|error| error.to_string())?;
+    receiver
+        .recv()
+        .map_err(|_| "Root close hook installation was interrupted".to_string())?
 }
 
 #[derive(Default)]
