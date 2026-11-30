@@ -26,7 +26,6 @@ use std::{
     },
     time::Duration,
 };
-use tauri::WebviewWindowBuilder;
 
 fn serve(mut stream: TcpStream, app: &tauri::AppHandle, status: &AtomicI32) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
@@ -109,7 +108,7 @@ fn main() {
     let mut config = context.config().app.windows[0].clone();
     config.url = tauri::WebviewUrl::External(url);
     config.title = "Navigation compatibility probe".into();
-    config.maximized = false;
+    config.maximized = true;
     config.width = 1000.0;
     config.height = 800.0;
     for item in &mut context.config_mut().app.windows {
@@ -142,12 +141,7 @@ fn main() {
             if mode == Mode::Tab {
                 tab_manager::start(app, &config)?;
             } else {
-                let handle = app.handle().clone();
-                WebviewWindowBuilder::from_config(app, &config)?
-                    .on_new_window(move |url, features| {
-                        window_manager::route(&handle, url, features)
-                    })
-                    .build()?;
+                window_manager::start(app, &config)?;
             }
             Ok(())
         })

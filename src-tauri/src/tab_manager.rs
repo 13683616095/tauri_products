@@ -215,6 +215,9 @@ pub fn start(app: &tauri::App, config: &WindowConfig) -> Result<(), Box<dyn Erro
         crate::native_popup::install(&home)?;
         layout(app.handle())?;
         home.navigate(home_url)?;
+        if config.maximized && !config.fullscreen {
+            host.maximize()?;
+        }
         Ok(())
     })();
     if result.is_err() {

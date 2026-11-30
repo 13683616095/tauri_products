@@ -11,7 +11,6 @@ mod tab_registry;
 mod window_manager;
 
 use navigation_config::{Mode, Policy};
-use tauri::{Manager, WebviewWindowBuilder, WindowEvent};
 
 fn main() {
     let policy = Policy::embedded().expect("运行配置无效，请重新打包");
@@ -42,22 +41,7 @@ fn main() {
                 if policy.mode == Mode::Tab {
                     tab_manager::start(app, config)?;
                 } else {
-                    let handle = app.handle().clone();
-                    let shutdown = app.handle().clone();
-                    let window = WebviewWindowBuilder::from_config(app, config)?
-                        .on_new_window(move |url, features| {
-                            window_manager::route(&handle, url, features)
-                        })
-                        .build()?;
-                    window.on_window_event(move |event| {
-                        if matches!(event, WindowEvent::CloseRequested { .. }) {
-                            for (label, popup) in shutdown.webview_windows() {
-                                if label.starts_with("popup-") {
-                                    let _ = popup.close();
-                                }
-                            }
-                        }
-                    });
+                    window_manager::start(app, config)?;
                 }
             }
             Ok(())

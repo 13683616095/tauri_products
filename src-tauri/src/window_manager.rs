@@ -8,6 +8,46 @@ use tauri::{
     AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
+/// Register the native host before WebView2 enters its message-pumping startup.
+/// Install policy while blank, then load untrusted remote scripts.
+pub fn start(
+    app: &tauri::App,
+    config: &tauri::utils::config::WindowConfig,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let target = match &config.url {
+        WebviewUrl::External(url) => url.clone(),
+        _ => return Err("产品主页面需要 HTTP/HTTPS URL".into()),
+    };
+    let mut host_config = config.clone();
+    host_config.maximized = false;
+    let host = tauri::WindowBuilder::from_config(app, &host_config)?.build()?;
+    let mut view_config = config.clone();
+    view_config.url = WebviewUrl::External(Url::parse("about:blank")?);
+    let handle = app.handle().clone();
+    let view = host.add_child(
+        tauri::WebviewBuilder::from_config(&view_config)
+            .on_new_window(move |url, features| route(&handle, url, features)),
+        tauri::PhysicalPosition::new(0, 0),
+        host.inner_size()?,
+    )?;
+    view.set_auto_resize(true)?;
+    let shutdown = app.handle().clone();
+    host.on_window_event(move |event| {
+        if matches!(event, WindowEvent::CloseRequested { .. }) {
+            for (label, popup) in shutdown.webview_windows() {
+                if label.starts_with("popup-") {
+                    let _ = popup.close();
+                }
+            }
+        }
+    });
+    view.navigate(target)?;
+    if config.maximized && !config.fullscreen {
+        host.maximize()?;
+    }
+    Ok(())
+}
+
 #[derive(Default)]
 pub struct WindowPages {
     next: AtomicU64,
