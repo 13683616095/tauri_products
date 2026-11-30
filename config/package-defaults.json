@@ -1,4 +1,8 @@
 {
+  "newWindow": {
+    "mode": "external-browser",
+    "maxOpenPages": 8
+  },
   "window": {
     "width": 1440,
     "height": 920,

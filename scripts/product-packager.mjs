@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { normalizeNewWindow } from "./navigation-profile.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workflow = "build-windows-x64.yml";
@@ -88,7 +89,7 @@ function validateProfile(file) {
   const icon = resolve(dirname(resolve(root, file)), data.icon);
   if (!existsSync(icon) || ![".png", ".ico"].includes(icon.slice(icon.lastIndexOf(".")).toLowerCase())) fail(`icon 不存在或格式无效：${file}`);
   if (typeof data.identifier !== "string" || !/^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/.test(data.identifier)) fail(`identifier 无效：${file}`);
-  return data;
+  return { ...data, newWindow: normalizeNewWindow(data.newWindow) };
 }
 
 async function list(options) {
@@ -124,6 +125,17 @@ async function add(options) {
   const url = required(options.url, "--url");
   const iconSource = required(options.icon, "--icon");
   const identifier = required(options.identifier, "--identifier");
+  const hasNavigationOptions = options["new-window-mode"] !== undefined || options["max-open-pages"] !== undefined;
+  let newWindow;
+  if (hasNavigationOptions) {
+    if (options["max-open-pages"] !== undefined && typeof options["max-open-pages"] !== "string") {
+      fail("newWindow.maxOpenPages 需要 --max-open-pages 的整数参数");
+    }
+    newWindow = normalizeNewWindow({
+      ...(options["new-window-mode"] !== undefined ? { mode: options["new-window-mode"] } : {}),
+      ...(options["max-open-pages"] !== undefined ? { maxOpenPages: Number(options["max-open-pages"]) } : {})
+    });
+  }
   const fileName = options.file || `${slug(title)}.json`;
   const profile = `profiles/${fileName}`;
   const destination = resolve(root, "img", basename(iconSource));
@@ -135,7 +147,8 @@ async function add(options) {
   writeFileSync(resolve(root, profile), `${JSON.stringify({
     "$schema": "../schemas/package-profile.schema.json", title, url, icon, identifier,
     version: options.version || "0.1.0", target: options.arch || "x64",
-    ...(options.window ? { window: JSON.parse(options.window) } : {})
+    ...(options.window ? { window: JSON.parse(options.window) } : {}),
+    ...(newWindow ? { newWindow } : {})
   }, null, 2)}\n`, "utf8");
   addWorkflowOption(profile);
   validateProfile(profile);
@@ -290,7 +303,7 @@ function help() {
   console.log(`用法：
   node scripts/product-packager.mjs list [--repo owner/name]
   node scripts/product-packager.mjs validate [--profile profiles/libtv.json]
-  node scripts/product-packager.mjs add --title NAME --url HTTPS_URL --icon IMAGE --identifier REVERSE_DOMAIN [--push]
+  node scripts/product-packager.mjs add --title NAME --url HTTPS_URL --icon IMAGE --identifier REVERSE_DOMAIN [--new-window-mode external-browser|window|tab] [--max-open-pages 1..32] [--push]
   node scripts/product-packager.mjs doctor
   node scripts/product-packager.mjs build --profile profiles/libtv.json [--arch x64] [--mode local|github] [--ref main]
   node scripts/product-packager.mjs build-local --profile profiles/libtv.json [--arch x64]

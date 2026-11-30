@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, extname, isAbsolute, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { normalizeNewWindow } from "./navigation-profile.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const architectureTargets = {
@@ -85,7 +86,8 @@ function loadProfile(profilePath) {
     target,
     rustTarget: architectureTargets[target],
     version,
-    window: loadWindowSettings(profile.window)
+    window: loadWindowSettings(profile.window),
+    newWindow: normalizeNewWindow(profile.newWindow)
   };
 }
 
@@ -116,6 +118,11 @@ export function preparePackage() {
 
   const generatedConfigDirectory = resolve(root, "src-tauri", ".generated");
   mkdirSync(generatedConfigDirectory, { recursive: true });
+  writeFileSync(
+    resolve(generatedConfigDirectory, "runtime-policy.json"),
+    `${JSON.stringify({ newWindow: profile.newWindow }, null, 2)}\n`,
+    "utf8"
+  );
   writeFileSync(
     resolve(generatedConfigDirectory, "tauri.profile.conf.json"),
     `${JSON.stringify({
