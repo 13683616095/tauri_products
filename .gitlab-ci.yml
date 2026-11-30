@@ -67,6 +67,8 @@ build:
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'npm run prepare-package'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
+    # Tauri 通过 Known Folder API 把 NSIS 解压到 System32\config\systemprofile 下，32 位 makensis 会被 WOW64 重定向；仅 CI 中改用 target 内工具目录。
+    - '$env:TAURI_CONFIG = ''{"bundle":{"useLocalToolsDir":true}}'''
     - 'cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $msvcTarget'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'npm run build'
