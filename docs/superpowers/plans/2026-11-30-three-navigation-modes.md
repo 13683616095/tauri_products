@@ -30,27 +30,27 @@
 
 **Files:** `schemas/package-profile.schema.json`、`config/package-defaults.json`、`scripts/navigation-profile.mjs`、`scripts/prepare-package.mjs`、`scripts/product-packager.mjs`、`tests/navigation-profile.test.mjs`。
 
-- [ ] 先写并运行缺省/三模式/上限/非法值/非法字段测试，确认红灯。
-- [ ] 共用归一化，CLI add 支持 `--new-window-mode` 与 `--max-open-pages`；prepare 输出 runtime-policy.json 并返回 newWindow。
-- [ ] 跑 Node 测试、profile 校验和 diff 检查；提交本任务文件。
+- [x] 先写并运行缺省/三模式/上限/非法值/非法字段测试，确认红灯。
+- [x] 共用归一化，CLI add 支持 `--new-window-mode` 与 `--max-open-pages`；prepare 输出 runtime-policy.json 并返回 newWindow。
+- [x] 跑 Node 测试、profile 校验和 diff 检查；提交本任务文件。
 
 ### Task 2: 原生运行时与标签外壳
 
 **Files:** `src-tauri/src/main.rs`、新增模式配置/窗口工厂/标签管理模块、`dist/`、`src-tauri/Cargo.toml`/lock/build.rs/capabilities。
 
-- [ ] 技术验证选择可靠原生 Tab 接入方案，记录局限；实现三模式路由、上限、关闭、导航和可读错误。
-- [ ] 本地标签外壳不向远程网页开放管理 IPC；原页面保持常驻，不用 URL 切换模拟 Tab。
-- [ ] 添加模式协议、计数和标签管理的有意义测试。
-- [ ] GitHub Rust 测试、构建验证，修复失败。
+- [x] 技术验证选择可靠原生 Tab 接入方案，记录局限；实现三模式路由、上限、关闭、导航和可读错误。
+- [x] 本地标签外壳不向远程网页开放管理 IPC；原页面保持常驻，不用 URL 切换模拟 Tab。
+- [x] 添加模式协议、计数和标签管理的有意义测试。
+- [x] GitHub Rust 测试、构建验证，修复失败。
 
 ### Task 3: 测试产品与交付
 
 **Files:** 三个验证 profile、workflow、README、`docs/navigation-mode-verification.md`。
 
-- [ ] profiles/aimix-browser-test.json：AIMIX智剪-浏览器验证版，pro.aimix.verify.browser。
-- [ ] profiles/aimix-window-test.json：AIMIX智剪-新窗口验证版，pro.aimix.verify.window。
-- [ ] profiles/aimix-tab-test.json：AIMIX智剪-Tab验证版，pro.aimix.verify.tab。
-- [ ] 三者 URL 均为 https://web.aimix.pro/?source=360，icon 均 ../img/aimix.png，version=0.2.0、target=x64。
-- [ ] workflow 注册三个profile并运行Node/Rust测试；推送功能分支后触发三次手动构建。
-- [ ] 下载三份NSIS和app产物，验证SHA256，实测各模式产品说明、内部导航及标签/窗口生命周期。
-- [ ] 提供下载链接、验证结果和未验证的支付/第三方边界；不声称仅凭普通链接测试即可保证支付兼容。
+- [x] profiles/aimix-browser-test.json：AIMIX智剪-浏览器验证版，pro.aimix.verify.browser。
+- [x] profiles/aimix-window-test.json：AIMIX智剪-新窗口验证版，pro.aimix.verify.window。
+- [x] profiles/aimix-tab-test.json：AIMIX智剪-Tab验证版，pro.aimix.verify.tab。
+- [x] 三者 URL 均为 https://web.aimix.pro/?source=360，icon 均 ../img/aimix.png，version=0.2.0、target=x64。
+- [x] workflow 注册三个profile并运行Node/Rust测试；推送功能分支后触发三次手动构建。
+- [x] 下载三份NSIS和app产物，验证SHA256；前序构建已实测窗口/Tab，自动探针通过。最终本机完整UI复验因用户Esc停止，详见验证记录。
+- [x] 整理下载链接、验证结果和未验证的支付/第三方边界；不声称仅凭普通链接测试即可保证支付兼容。
