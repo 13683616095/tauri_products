@@ -31,8 +31,6 @@ variables:
     description: "目标 Windows 架构"
   CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
   RUSTUP_HOME: "$CI_PROJECT_DIR/.rustup-home"
-  # 必须位于系统目录之外，否则 Tauri 拒绝在 C:\WINDOWS\System32 下运行 NSIS。
-  CARGO_TARGET_DIR: "C:/ci-target/$CI_PROJECT_ID"
 
 verify:
   stage: verify
@@ -60,9 +58,7 @@ build:
     - '$msvcTarget = if ($env:PACKAGE_ARCH -eq "x86") { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }'
     - 'rustup target add $msvcTarget --toolchain stable-msvc'
     - '$build = "C:\ci-build\$env:CI_PROJECT_ID-$env:CI_JOB_ID"'
-    # makensis 是 32 位程序，TEMP/LOCALAPPDATA 位于 System32 时会被 WOW64 重定向。
-    - '$env:TEMP = "C:\ci-temp\$env:CI_JOB_ID"; $env:TMP = $env:TEMP; $env:LOCALAPPDATA = "C:\ci-cache"'
-    - 'New-Item -ItemType Directory -Force -Path $env:TEMP, $env:LOCALAPPDATA | Out-Null'
+    # Runner 工作目录位于 C:\WINDOWS\System32 下，NSIS 无法在此运行；复制到外部目录构建，target 也留在该目录内。
     - 'if (Test-Path $build) { Remove-Item -Recurse -Force $build }'
     - '$rc = (Start-Process robocopy -NoNewWindow -Wait -PassThru -ArgumentList @(".", $build, "/E", "/XD", "node_modules", "src-tauri\.generated", "artifacts", ".cargo-home", ".rustup-home", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")).ExitCode'
     - 'if ($rc -ge 8) { throw "copy failed: $rc" }'
@@ -75,7 +71,7 @@ build:
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'npm run build'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
-    - '$bundle = Join-Path $env:CARGO_TARGET_DIR "$msvcTarget/release/bundle/nsis"'
+    - '$bundle = Join-Path $build "src-tauri/target/$msvcTarget/release/bundle/nsis"'
     - '$exe = Get-ChildItem $bundle -Filter *.exe | Select-Object -First 1'
     - 'if ($null -eq $exe) { throw "NSIS installer was not generated." }'
     - 'New-Item -ItemType Directory -Force -Path "$env:CI_PROJECT_DIR/artifacts" | Out-Null'
