@@ -17,7 +17,6 @@ mod tab_registry;
 mod window_manager;
 
 use navigation_config::{Mode, Policy};
-use tauri::Manager;
 use std::{
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -27,6 +26,7 @@ use std::{
     },
     time::Duration,
 };
+use tauri::Manager;
 
 fn serve(mut stream: TcpStream, app: &tauri::AppHandle, status: &AtomicI32) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
@@ -141,9 +141,11 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let timeout_app = handle.clone();
+            let timeout_status = status.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(40));
                 eprintln!("FAIL: native popup probe timed out");
+                timeout_status.store(1, Ordering::Release);
                 timeout_app.exit(1);
             });
             std::thread::spawn(move || {
@@ -158,7 +160,8 @@ fn main() {
             }
             Ok(())
         })
-        .run(context)
-        .expect("native popup probe failed to start");
+        .build(context)
+        .expect("native popup probe failed to start")
+        .run_return(|_, _| {});
     std::process::exit(exit_status.load(Ordering::Acquire));
 }
