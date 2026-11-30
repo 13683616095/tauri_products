@@ -70,11 +70,10 @@ build:
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'npm run prepare-package'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
-    # Tauri 通过 Known Folder API 把 NSIS 解压到 System32\config\systemprofile 下，32 位 makensis 会被 WOW64 重定向；仅 CI 中改用 target 内工具目录。
-    - '$env:TAURI_CONFIG = ''{"bundle":{"useLocalToolsDir":true}}'''
     - 'cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $msvcTarget'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
-    - 'npm run build; if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE; Write-Output "LOCALAPPDATA=$env:LOCALAPPDATA"; Get-ChildItem -Recurse -ErrorAction SilentlyContinue "src-tauri/target/.tauri", "$env:LOCALAPPDATA\tauri" | Select-Object -First 60 FullName; $m = Get-ChildItem -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue "src-tauri/target/.tauri", "$env:LOCALAPPDATA\tauri" | Select-Object -ExpandProperty FullName; $m; foreach ($x in $m) { & $x -VERSION; "exit=$LASTEXITCODE" }; exit $code }'
+    # Tauri 把 NSIS 解压到 System32\config\systemprofile；根目录 makensis.exe 是 32 位启动器，启动 Bin\makensis.exe 时被 WOW64 重定向而报 0x2。首次失败后用真实编译器替换启动器并重试。
+    - '$nsis = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "tauri\NSIS"; function Fix-Nsis { if (Test-Path "$nsis\Bin\makensis.exe") { Copy-Item -Force "$nsis\Bin\makensis.exe", "$nsis\Bin\zlib1.dll" $nsis } }; Fix-Nsis; npm run build; if ($LASTEXITCODE -ne 0) { Fix-Nsis; npm run build }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - '$bundle = Join-Path $build "src-tauri/target/$msvcTarget/release/bundle/nsis"'
     - '$exe = Get-ChildItem $bundle -Filter *.exe | Select-Object -First 1'
     - 'if ($null -eq $exe) { throw "NSIS installer was not generated." }'
