@@ -60,6 +60,9 @@ build:
     - '$msvcTarget = if ($env:PACKAGE_ARCH -eq "x86") { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }'
     - 'rustup target add $msvcTarget --toolchain stable-msvc'
     - '$build = "C:\ci-build\$env:CI_PROJECT_ID-$env:CI_JOB_ID"'
+    # makensis 是 32 位程序，TEMP/LOCALAPPDATA 位于 System32 时会被 WOW64 重定向。
+    - '$env:TEMP = "C:\ci-temp\$env:CI_JOB_ID"; $env:TMP = $env:TEMP; $env:LOCALAPPDATA = "C:\ci-cache"'
+    - 'New-Item -ItemType Directory -Force -Path $env:TEMP, $env:LOCALAPPDATA | Out-Null'
     - 'if (Test-Path $build) { Remove-Item -Recurse -Force $build }'
     - '$rc = (Start-Process robocopy -NoNewWindow -Wait -PassThru -ArgumentList @(".", $build, "/E", "/XD", "node_modules", "src-tauri\.generated", "artifacts", ".cargo-home", ".rustup-home", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")).ExitCode'
     - 'if ($rc -ge 8) { throw "copy failed: $rc" }'
