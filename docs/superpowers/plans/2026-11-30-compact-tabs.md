@@ -25,13 +25,15 @@
 
 ### Task 1: Tab 外壳和焦点回归
 
-- [ ] 在 `tests/tab-shell.test.mjs` 加入 DOM 焦点保留、移除焦点回退、活动页滚动和地址/错误交互回归；先运行观察原实现失败。
-- [ ] 更新 `dist/tabs.html`、`tabs.css`、`tabs.js`，使用 keyed DOM、24px 样式、原生提示与同行错误按钮。
-- [ ] 更新 `src-tauri/src/tab_manager.rs` 高度和动作焦点策略，原生关闭只在原活动页关闭时恢复内容焦点。
-- [ ] Node 全套测试、profile 校验、JS/Rust 格式检查通过；更新 README、AGENTS 和审查记录。
+- [x] 在 `tests/tab-shell.test.mjs` 加入 DOM 焦点保留、移除焦点回退、活动页滚动和地址/错误交互回归；先运行观察原实现失败。
+- [x] 更新 `dist/tabs.html`、`tabs.css`、`tabs.js`，使用 keyed DOM、24px 样式、原生提示与同行错误按钮。
+- [x] 更新 `src-tauri/src/tab_manager.rs` 高度和动作焦点策略，原生关闭只在原活动页关闭时恢复内容焦点。
+- [x] Node 全套测试、profile 校验、JS/Rust 格式检查通过；更新 README、AGENTS 和审查记录。
 
 ### Task 2: 原生验证与打包
 
-- [ ] Tab 验证 profile 更新到 0.2.1，提交推送开发分支，运行 GitHub Tab 构建及原生探针。
-- [ ] 本地真实 shell 预览确认高度、悬浮提示、错误按钮、多标签及键盘行为；不操作支付或登录。
-- [ ] 独立复核变更，核对构建和 SHA256，记录尚未覆盖的边界并提供更新包。
+- [x] Tab 验证 profile 更新到 0.2.1，提交推送开发分支，运行 GitHub Tab 构建及原生探针。
+- [x] 本地真实 shell 预览确认高度、悬浮提示、错误按钮、多标签及键盘行为；不操作支付或登录。
+- [x] 独立复核变更，核对构建和 SHA256，记录尚未覆盖的边界并整理更新包。
+
+验证结果见 `docs/navigation-mode-verification.md`。本机原始 EXE 已验证首页、24px 布局、新建 Tab 和鼠标切换焦点；最后的关闭子标签检查被用户 Esc 中止，未声称完成全部原生人工验收。
