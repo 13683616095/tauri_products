@@ -209,6 +209,20 @@ git push -u origin main
 
 当前工作流只通过 **workflow_dispatch** 手动启动，不会因推送 `main` 或版本标签自动构建。这样可以确保每次构建前都能明确选择 profile 和架构。
 
+### GitHub 冒烟测试（独立工作流）
+
+`.github/workflows/smoke-windows.yml`（**Windows smoke tests**）只能手动启动，执行 `node --test`、profile 校验、`cargo test`，以及 window、tab 两种模式的 WebView2 导航冒烟测试，不生成安装包。它与 **Build Windows x64 installer** 相互独立，原打包工作流保持不变。
+
+## WisGit 打包（内网，可独立出包）
+
+仓库：`https://wisgit.qihoo.net/jianghe/tauri-build-product`（私有），由 `.gitlab-ci.yml` 定义流水线，使用 `windows-ci` Runner。它与 GitHub 互不依赖，任何一方都能单独产出安装包。
+
+- 触发方式：推送分支不会触发。可在 **Build → Pipelines → Run pipeline** 页面选择 `PACKAGE_PROFILE` 和 `PACKAGE_ARCH` 后运行；也可通过 API 或计划任务触发，或推送 `vX.Y.Z` tag。
+- 流程：`verify`（`node --test` + validate）→ `build`（`cargo test` + NSIS 打包）。
+- 产物：在 build Job 的 **Artifacts** 中下载 `url-exe-windows-<arch>-nsis`，包含 `.exe`、`SHA256SUMS.txt` 和 `BUILDINFO.json`，保留 30 天。
+- CLI：设置 `GITLAB_TOKEN` 和 `GITLAB_PROJECT=jianghe/tauri-build-product` 后，可用 `npm run product -- build-gitlab --profile profiles/xxx.json --arch x64 --ref main`，以及 `pipelines`、`pipeline-status`、`download-gitlab`。
+- 限制：WisGit Runner 运行在会话 0，无法创建 WebView2，因此桌面冒烟测试只能在 GitHub 上运行。
+
 ## AI/CLI 自动化能力
 
 项目提供 `product` CLI，可由 AI 助手或其他自动化程序调用。它同时支持本地云电脑构建和 GitHub Actions 远程构建。
