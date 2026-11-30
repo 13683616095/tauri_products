@@ -57,10 +57,10 @@ build:
     - 'rustc --version'
     - '$msvcTarget = if ($env:PACKAGE_ARCH -eq "x86") { "i686-pc-windows-msvc" } else { "x86_64-pc-windows-msvc" }'
     - 'rustup target add $msvcTarget --toolchain stable-msvc'
-    - '$build = "C:\ci-build\$env:CI_PROJECT_ID-$env:CI_JOB_ID"'
+    - '$build = "C:\ci-build\$env:CI_PROJECT_ID"'
     # Runner 工作目录位于 C:\WINDOWS\System32 下，NSIS 无法在此运行；复制到外部目录构建，target 也留在该目录内。
-    - 'if (Test-Path $build) { Remove-Item -Recurse -Force $build }'
-    - '$rc = (Start-Process robocopy -NoNewWindow -Wait -PassThru -ArgumentList @(".", $build, "/E", "/XD", "node_modules", "src-tauri\.generated", "artifacts", ".cargo-home", ".rustup-home", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")).ExitCode'
+    # 同一项目复用构建目录以保留 cargo 增量缓存；/MIR 同步源码，排除 target 等缓存目录。
+    - '$rc = (Start-Process robocopy -NoNewWindow -Wait -PassThru -ArgumentList @(".", $build, "/MIR", "/XD", "node_modules", "target", ".generated", "artifacts", ".cargo-home", ".rustup-home", ".git", "/NFL", "/NDL", "/NJH", "/NJS", "/NP")).ExitCode'
     - 'if ($rc -ge 8) { throw "copy failed: $rc" }'
     - 'Set-Location $build'
     - 'npm ci'
@@ -72,7 +72,7 @@ build:
     - 'cargo test --manifest-path src-tauri/Cargo.toml --release --locked --target $msvcTarget'
     - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
     - 'npm run build'
-    - 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }'
+    - 'if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE; Get-ChildItem -Recurse -ErrorAction SilentlyContinue "src-tauri/target/.tauri", "$env:LOCALAPPDATA\tauri" | Select-Object -First 60 FullName; $m = Get-ChildItem -Recurse -Filter makensis.exe -ErrorAction SilentlyContinue "src-tauri/target/.tauri", "$env:LOCALAPPDATA\tauri" | Select-Object -ExpandProperty FullName; $m; foreach ($x in $m) { & $x -VERSION; "exit=$LASTEXITCODE" }; exit $code }'
     - '$bundle = Join-Path $build "src-tauri/target/$msvcTarget/release/bundle/nsis"'
     - '$exe = Get-ChildItem $bundle -Filter *.exe | Select-Object -First 1'
     - 'if ($null -eq $exe) { throw "NSIS installer was not generated." }'
