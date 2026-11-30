@@ -12,6 +12,9 @@ on:
           - profiles/libtv.json
           - profiles/aimanju.json
           - profiles/aimix.json
+          - profiles/aimix-browser-test.json
+          - profiles/aimix-window-test.json
+          - profiles/aimix-tab-test.json
       architecture:
         description: "目标 Windows 架构"
         required: true
@@ -43,6 +46,11 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm ci
 
+      - name: Validate profiles and navigation settings
+        run: |
+          node --test
+          npm run product -- validate
+
       - name: Ensure selected Rust target
         shell: pwsh
         run: |
@@ -63,6 +71,14 @@ jobs:
 
       - name: Build Windows x64 installer
         run: npm run build
+
+      - name: Verify native popup compatibility
+        shell: pwsh
+        run: |
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked -- window
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --manifest-path src-tauri/Cargo.toml --example navigation-smoke --release --locked -- tab
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Diagnose packaging inputs on failure
         if: failure()

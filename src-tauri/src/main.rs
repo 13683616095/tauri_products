@@ -1,10 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod external_navigation;
+#[cfg(windows)]
+mod native_popup;
+mod navigation_config;
+mod tab_manager;
+mod tab_registry;
+mod window_manager;
 
-use tauri::{webview::NewWindowResponse, WebviewWindowBuilder};
+use navigation_config::{Mode, Policy};
+use tauri::{Manager, WebviewWindowBuilder, WindowEvent};
 
 fn main() {
+    let policy = Policy::embedded().expect("运行配置无效，请重新打包");
     let mut context = tauri::generate_context!();
     // Create the configured windows ourselves so the handler is installed before loading the site.
     let windows: Vec<_> = context
@@ -20,20 +28,35 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .manage(policy.clone())
+        .manage(window_manager::WindowPages::default())
+        .invoke_handler(tauri::generate_handler![
+            tab_manager::tabs_snapshot,
+            tab_manager::tabs_select,
+            tab_manager::tabs_close
+        ])
         .setup(move |app| {
             for config in &windows {
-                WebviewWindowBuilder::from_config(app, config)?
-                    .on_new_window(|url, _features| {
-                        if let Err(error) =
-                            external_navigation::open_requested_url(&url, |address| {
-                                open::that_detached(address)
-                            })
-                        {
-                            eprintln!("无法打开系统默认浏览器：{error}");
+                if policy.mode == Mode::Tab {
+                    tab_manager::start(app, config)?;
+                } else {
+                    let handle = app.handle().clone();
+                    let shutdown = app.handle().clone();
+                    let window = WebviewWindowBuilder::from_config(app, config)?
+                        .on_new_window(move |url, features| {
+                            window_manager::route(&handle, url, features)
+                        })
+                        .build()?;
+                    window.on_window_event(move |event| {
+                        if matches!(event, WindowEvent::CloseRequested { .. }) {
+                            for (label, popup) in shutdown.webview_windows() {
+                                if label.starts_with("popup-") {
+                                    let _ = popup.close();
+                                }
+                            }
                         }
-                        NewWindowResponse::Deny
-                    })
-                    .build()?;
+                    });
+                }
             }
             Ok(())
         })

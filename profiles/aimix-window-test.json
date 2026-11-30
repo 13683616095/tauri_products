@@ -1,0 +1,10 @@
+{
+  "$schema": "../schemas/package-profile.schema.json",
+  "title": "AIMIX智剪-新窗口验证版",
+  "url": "https://web.aimix.pro/?source=360",
+  "icon": "../img/aimix.png",
+  "identifier": "pro.aimix.verify.window",
+  "version": "0.2.0",
+  "target": "x64",
+  "newWindow": { "mode": "window", "maxOpenPages": 8 }
+}

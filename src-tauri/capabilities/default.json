@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "主窗口权限",
-  "windows": ["main"],
+  "description": "仅本地标签栏外壳可使用核心事件接口；远程页面不授予本机权限",
+  "webviews": ["shell"],
   "permissions": ["core:default"]
 }

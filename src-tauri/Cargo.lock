@@ -22,8 +22,12 @@ name = "aimanju_zhizuo_desktop"
 version = "0.1.0"
 dependencies = [
  "open",
+ "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
+ "webview2-com",
+ "windows",
 ]
 
 [[package]]
