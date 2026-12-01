@@ -260,7 +260,7 @@ npm run build-github -- --profile profiles/libtv.json --arch x64 --ref main
 npm run product -- build-github --profile profiles/libtv.json --arch x64 --ref main
 ```
 
-`build` 默认使用本地构建；需要明确选择时可使用 `--mode local` 或 `--mode github`。本地模式直接生成 NSIS 安装包，GitHub 模式通过 Actions 生成 Artifact。其他模式或未知命令会报错，不会自动切换云端平台。`--ref` 指定 GitHub 远程分支，不会自动上传本地修改；当前三模式及 24px Tab 的开发分支为 `codex/three-navigation-modes`，使用这些能力时请选择该分支，合入 `main` 后才可改选 `main`。
+`build` 默认使用本地构建；需要明确选择时可使用 `--mode local` 或 `--mode github`。本地模式直接生成 NSIS 安装包，GitHub 模式通过 Actions 生成 Artifact。其他模式或未知命令会报错，不会自动切换云端平台。`--ref` 指定 GitHub 远程分支，不会自动上传本地修改。`main` 已包含三模式、24px Tab 和仅 GitHub 云端打包的实现，后续在 Actions 中选择 `main`，或在 CLI 中使用 `--ref main` 即可。
 
 ### Linux 云电脑交叉编译 Windows 安装包
 

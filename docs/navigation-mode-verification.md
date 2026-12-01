@@ -1,6 +1,6 @@
 # AIMIX 三种新窗口模式验证
 
-开发分支：`codex/three-navigation-modes`。默认模式仍为 `external-browser`，原有 profile 无需增加字段。模式从 profile 读取，经共用校验生成 `.generated/runtime-policy.json`，由构建脚本编译进客户端；不会在启动时从线上读取配置。
+三模式及 24px Tab 已从 `codex/three-navigation-modes` 合入 `main`，后续构建选择 `main`。本项目仅维护 GitHub 云端打包，同时保留本地构建。默认模式仍为 `external-browser`，原有 profile 无需增加字段。模式从 profile 读取，经共用校验生成 `.generated/runtime-policy.json`，由构建脚本编译进客户端；不会在启动时从线上读取配置。
 
 ## 验证包
 
@@ -11,6 +11,21 @@
 | AIMIX智剪-Tab验证版 | profiles/aimix-tab-test.json | pro.aimix.verify.tab | tab |
 
 当前 Tab 验证 profile 版本为 `0.2.1`，另两份验证 profile 为 `0.2.0`，架构均为 `x64`。均使用正式 AIMIX URL 和图标，但独立安装、独立数据，避免安装时互相覆盖。正式 `profiles/aimix.json` 的 identifier 和版本未改变。
+
+## GitHub 通路回归与 main 合入记录（2026-12-01）
+
+三份安装包均由 GitHub Actions 构建，源码提交为 `169912700360afeebb46a487852618568171b605`（仅 GitHub 云端通道拆分完成后的提交）。该提交已快进合入 main，后续文档更新不改变运行时代码。
+
+| 模式 | 版本 / 架构 | 成功运行 | 安装包 SHA256 |
+| --- | --- | --- | --- |
+| 系统浏览器 | 0.2.0 / x64 | [46557163944](https://github.com/13683616095/tauri_products/actions/runs/46557163944) | `42d10437f17b2b4dfcc5928227d2830790aab150598937480355b77ed9559c75` |
+| 独立窗口 | 0.2.0 / x64 | [46557181451](https://github.com/13683616095/tauri_products/actions/runs/46557181451) | `eac5a1de8f49b23b2fdf6c4360bc3993fbecc863f1b370c7c8665544c82ea663` |
+| Tab | 0.2.1 / x64 | [46557198735](https://github.com/13683616095/tauri_products/actions/runs/46557198735) | `c2896df5d82a1a4f25ad2f3b061975bcf53264b76d7d7ff0502506361def3970` |
+
+- 每次构建日志均确认 24 项 Node 测试、10 项 Rust 测试和 window/tab 两种原生弹窗探针通过。
+- 三份安装包经 CLI 下载后，已核对 BUILDINFO 中的源码/profile/模式/架构、EXE 文件版本和 SHA256；独立窗口和 Tab 的内置新页面上限均为 8。
+- 本次本地交付目录为 `artifacts/aimix-github-channel-20261201/`，校验记录为其中的 `VALIDATION.json` 和 `CI-VALIDATION.json`。这些文件不提交源码仓库，其他机器请从上述运行的 Artifacts 下载。
+- 本轮未安装客户端或重新进行业务页面人工验收；真实支付、登录、下载和已知独立窗口脚本关闭回收问题仍按下文说明验收。
 
 ## 24px Tab 更新记录（2026-11-30）
 
@@ -69,6 +84,6 @@
 
 ## 构建方式
 
-进入仓库 **Actions** → 左侧 **Build Windows x64 installer** → 在具体工作流页面右上角点击 **Run workflow** → 选择开发分支 `codex/three-navigation-modes`、上述一个 profile、`x64` → 点击配置框底部绿色 **Run workflow**。不要在 **All workflows** 总览页或历史运行详情页寻找配置按钮。
+进入仓库 **Actions** → 左侧 **Build Windows x64 installer** → 在具体工作流页面右上角点击 **Run workflow** → 选择 `main` 分支、上述一个 profile、`x64` → 点击配置框底部绿色 **Run workflow**。不要在 **All workflows** 总览页或历史运行详情页寻找配置按钮。
 
-每个运行分别下载 `url-exe-windows-x64-nsis`（安装包和 SHA256）或 `url-exe-windows-x64-app`（用于不安装的临时 UI 验证）。推送开发分支和 main 都不会自动打包。开发分支尚未合并 main，正式发布前需要完成业务验收。
+每个运行分别下载 `url-exe-windows-x64-nsis`（安装包、SHA256 和 BUILDINFO）或 `url-exe-windows-x64-app`（用于不安装的临时 UI 验证）。推送开发分支和 main 都不会自动打包。main 已包含本实现，正式发布前仍需完成对应业务验收。
