@@ -122,7 +122,7 @@ options:
 
 不要把产品字段全部复制到 workflow 输入项中；产品字段以 JSON profile 为准。
 
-同时将新 profile 加入 `.gitlab-ci.yml` 中 `PACKAGE_PROFILE.options`（WisGit 出包通道）；`product add` 会自动同步两处。`smoke-windows.yml` 的 profile 是自由输入，无需登记。
+本项目只维护 GitHub 云端打包，`product add` 仅同步上述 workflow。`smoke-windows.yml` 的 profile 是自由输入，无需登记。WisGit 是独立项目，不在本仓库添加 `.gitlab-ci.yml` 或 GitLab 构建入口。
 
 ### 4. 更新 README
 

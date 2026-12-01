@@ -2,7 +2,7 @@ name: Windows test and WebView2 smoke
 run-name: Smoke ${{ inputs.profile || 'profiles/libtv.json' }} (${{ inputs.architecture || 'x64' }}) @ ${{ github.sha }}
 
 # 独立的测试与冒烟流程，不产出安装包，不影响 build-windows-x64.yml。
-# 安装包由 WisGit jianghe/tauri-build-product 出包；WisGit Runner 处于 Session 0，无法运行 WebView2。
+# 安装包由同仓库的 Build Windows x64 installer 工作流生成。
 on:
   workflow_dispatch:
     inputs:

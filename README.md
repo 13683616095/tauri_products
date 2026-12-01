@@ -211,17 +211,9 @@ git push -u origin main
 
 ### GitHub 冒烟测试（独立工作流）
 
-`.github/workflows/smoke-windows.yml`（**Windows smoke tests**）只能手动启动，执行 `node --test`、profile 校验、`cargo test`，以及 window、tab 两种模式的 WebView2 导航冒烟测试，不生成安装包。它与 **Build Windows x64 installer** 相互独立，原打包工作流保持不变。
+`.github/workflows/smoke-windows.yml`（**Windows test and WebView2 smoke**）只能手动启动，执行 `node --test`、profile 校验、`cargo test`，以及 window、tab 两种模式的 WebView2 导航冒烟测试，不生成安装包。它与 **Build Windows x64 installer** 相互独立，原打包工作流保持不变。
 
-## WisGit 打包（内网，可独立出包）
-
-仓库：`https://wisgit.qihoo.net/jianghe/tauri-build-product`（私有），由 `.gitlab-ci.yml` 定义流水线，使用 `windows-ci` Runner。它与 GitHub 互不依赖，任何一方都能单独产出安装包。
-
-- 触发方式：推送分支不会触发。可在 **Build → Pipelines → Run pipeline** 页面选择 `PACKAGE_PROFILE` 和 `PACKAGE_ARCH` 后运行；也可通过 API 或计划任务触发，或推送 `vX.Y.Z` tag。
-- 流程：`verify`（`node --test` + validate）→ `build`（`cargo test` + NSIS 打包）。
-- 产物：在 build Job 的 **Artifacts** 中下载 `url-exe-windows-<arch>-nsis`，包含 `.exe`、`SHA256SUMS.txt` 和 `BUILDINFO.json`，保留 30 天。
-- CLI：设置 `GITLAB_TOKEN` 和 `GITLAB_PROJECT=jianghe/tauri-build-product` 后，可用 `npm run product -- build-gitlab --profile profiles/xxx.json --arch x64 --ref main`，以及 `pipelines`、`pipeline-status`、`download-gitlab`。
-- 限制：WisGit Runner 运行在会话 0，无法创建 WebView2，因此桌面冒烟测试只能在 GitHub 上运行。
+本项目的云端打包仅使用 **GitHub Actions**。WisGit 打包由独立项目维护，本项目不提供 GitLab 流水线或 GitLab CLI/API 入口。两个项目均保留三模式和 24px Tab 功能，原有本地构建能力继续保留。
 
 ## AI/CLI 自动化能力
 
@@ -268,7 +260,7 @@ npm run build-github -- --profile profiles/libtv.json --arch x64 --ref main
 npm run product -- build-github --profile profiles/libtv.json --arch x64 --ref main
 ```
 
-`build` 默认使用本地构建；需要明确选择时可使用 `--mode local` 或 `--mode github`。两套模式互不影响：本地模式直接生成 NSIS 安装包，GitHub 模式通过 Actions 生成 Artifact。
+`build` 默认使用本地构建；需要明确选择时可使用 `--mode local` 或 `--mode github`。本地模式直接生成 NSIS 安装包，GitHub 模式通过 Actions 生成 Artifact。其他模式或未知命令会报错，不会自动切换云端平台。`--ref` 指定 GitHub 远程分支，不会自动上传本地修改；当前三模式及 24px Tab 的开发分支为 `codex/three-navigation-modes`，使用这些能力时请选择该分支，合入 `main` 后才可改选 `main`。
 
 ### Linux 云电脑交叉编译 Windows 安装包
 
